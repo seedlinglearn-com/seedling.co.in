@@ -179,6 +179,29 @@
                         </select>
                         
     </div>
+
+    <!-- Course Name Dropdown + Create Any Course Section -->
+
+
+<div class="reg-field reg-span-2" style="background: #f8fafc; border: 1px dashed #94a3b8; border-radius: 5px; padding: 8px 10px;">
+    <label for="silNewCourseInput" style="color: #14365d; font-weight: 800;">CREATE NEW COURSE</label>
+    <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+        <input
+            type="text"
+            id="silNewCourseInput"
+            placeholder="Type any new course name..."
+            style="flex: 1; min-width: 170px; padding: 6px 9px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 12.5px;"
+        />
+        <button
+            type="button"
+            id="silCreateCourseBtn"
+            style="background: #1e8449; color: #ffffff; border: none; border-radius: 4px; padding: 7px 11px; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap;"
+        >
+            <i class="fas fa-plus"></i> Add Course
+        </button>
+    </div>
+    <div id="silCourseManageList" style="display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px;"></div>
+</div>
     <div class="reg-field reg-span-2">
       <label>BATCH CODE</label>
       <input type="text" id="newStuBatch" placeholder="e.g., SIL-2026-B1" />
@@ -4763,6 +4786,159 @@ renderAssignedAdminAccountsTable();
   styleOrPlaceLogoutButton();
   document.addEventListener("DOMContentLoaded", styleOrPlaceLogoutButton);
   window.addEventListener("load", styleOrPlaceLogoutButton);
+})();
+</script>
+<script>
+  (function initStudentCourseCreatorDropdown() {
+    const CUSTOM_COURSES_KEY = "seedling_custom_courses";
+
+    const DEFAULT_COURSES = [
+        
+    ];
+
+    function getSavedCustomCourses() {
+        try {
+            const parsed = JSON.parse(localStorage.getItem(CUSTOM_COURSES_KEY) || "[]");
+            return Array.isArray(parsed) ? parsed.filter(Boolean) : [];
+        } catch (_) {
+            return [];
+        }
+    }
+
+    function saveCustomCourses(list) {
+        localStorage.setItem(CUSTOM_COURSES_KEY, JSON.stringify(list));
+    }
+
+    function getAllCoursesList() {
+        const custom = getSavedCustomCourses();
+        const combined = [...DEFAULT_COURSES, ...custom];
+        const seen = new Set();
+        return combined.filter((c) => {
+            const key = String(c).trim().toLowerCase();
+            if (!key || seen.has(key)) return false;
+            seen.add(key);
+            return true;
+        });
+    }
+
+    window.populateStudentCourseDropdown = function (selectedCourse = null) {
+        const selectEl = document.getElementById("newStuCourse");
+        if (!selectEl) return;
+
+        const currentSelection = selectedCourse !== null ? selectedCourse : selectEl.value;
+        const courses = getAllCoursesList();
+
+        selectEl.innerHTML = `<option value="">-- Select Course --</option>`;
+        courses.forEach((courseName) => {
+            const opt = document.createElement("option");
+            opt.value = courseName;
+            opt.textContent = courseName;
+            selectEl.appendChild(opt);
+        });
+
+        if (currentSelection) {
+            const exists = [...selectEl.options].some(
+                (o) => o.value.toLowerCase() === String(currentSelection).trim().toLowerCase()
+            );
+            if (!exists) {
+                const extraOpt = document.createElement("option");
+                extraOpt.value = String(currentSelection).trim();
+                extraOpt.textContent = String(currentSelection).trim();
+                selectEl.appendChild(extraOpt);
+            }
+            selectEl.value = currentSelection;
+        }
+
+        renderCustomCourseChips();
+    };
+
+    function renderCustomCourseChips() {
+        const chipContainer = document.getElementById("silCourseManageList");
+        if (!chipContainer) return;
+
+        const custom = getSavedCustomCourses();
+        if (!custom.length) {
+            chipContainer.innerHTML = `<span style="font-size: 11px; color: #64748b;">No custom courses added yet.</span>`;
+            return;
+        }
+
+        chipContainer.innerHTML = custom
+            .map((course) => {
+                const escaped = String(course).replace(/"/g, "&quot;");
+                return `
+                    <span style="display: inline-flex; align-items: center; gap: 5px; background: #e2e8f0; color: #1e293b; font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 999px;">
+                        <span>${escaped}</span>
+                        <button type="button" data-remove-course="${escaped}" title="Remove custom course" style="background: none; border: none; color: #dc2626; font-weight: 800; cursor: pointer; padding: 0 2px; line-height: 1;">&times;</button>
+                    </span>
+                `;
+            })
+            .join("");
+    }
+
+    function handleCreateCustomCourse() {
+        const inputEl = document.getElementById("silNewCourseInput");
+        if (!inputEl) return;
+
+        const courseName = inputEl.value.trim();
+        if (!courseName) {
+            alert("Please enter a course name to create.");
+            inputEl.focus();
+            return;
+        }
+
+        const custom = getSavedCustomCourses();
+        const alreadyExists = getAllCoursesList().some(
+            (c) => String(c).trim().toLowerCase() === courseName.toLowerCase()
+        );
+
+        if (!alreadyExists) {
+            custom.push(courseName);
+            saveCustomCourses(custom);
+        }
+
+        inputEl.value = "";
+        window.populateStudentCourseDropdown(courseName);
+    }
+
+    const createBtn = document.getElementById("silCreateCourseBtn");
+    const courseInput = document.getElementById("silNewCourseInput");
+    const chipContainer = document.getElementById("silCourseManageList");
+
+    if (createBtn) {
+        createBtn.addEventListener("click", handleCreateCustomCourse);
+    }
+    if (courseInput) {
+        courseInput.addEventListener("keydown", function (e) {
+            if (e.key === "Enter") {
+                e.preventDefault();
+                handleCreateCustomCourse();
+            }
+        });
+    }
+    if (chipContainer) {
+        chipContainer.addEventListener("click", function (e) {
+            const btn = e.target.closest("[data-remove-course]");
+            if (!btn) return;
+            const targetCourse = btn.getAttribute("data-remove-course");
+            const remaining = getSavedCustomCourses().filter((c) => c !== targetCourse);
+            saveCustomCourses(remaining);
+            window.populateStudentCourseDropdown();
+        });
+    }
+
+    // Wrap addNewStudent if present so the dropdown stays populated after form reset
+    if (typeof window.addNewStudent === "function" && !window.addNewStudent._courseDropdownWrapped) {
+        const origAddNewStudent = window.addNewStudent;
+        window.addNewStudent = async function (...args) {
+            const res = await origAddNewStudent.apply(this, args);
+            window.populateStudentCourseDropdown("");
+            return res;
+        };
+        window.addNewStudent._courseDropdownWrapped = true;
+    }
+
+    window.populateStudentCourseDropdown();
+    document.addEventListener("DOMContentLoaded", () => window.populateStudentCourseDropdown());
 })();
 </script>
 </body>
